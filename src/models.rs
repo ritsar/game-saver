@@ -43,6 +43,31 @@ pub struct Backup {
     pub save_file_id: String,
     pub backup_path: PathBuf,
     pub created_at: String,
+    pub note: Option<String>,
+}
+
+impl Backup {
+    pub fn display_time(&self) -> String {
+        chrono::DateTime::parse_from_rfc3339(&self.created_at)
+            .map(|dt| dt.format("%Y-%m-%d  %H:%M:%S").to_string())
+            .unwrap_or_else(|_| self.created_at.clone())
+    }
+
+    pub fn original_name(&self) -> String {
+        let file_name = self
+            .backup_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("unknown");
+
+        // Strip the leading save_file_id + timestamp prefix to show only the original name.
+        // Format: {save_file_id}_{YYYY-MM-DD}_{HHmmSS}_{original_name}
+        file_name
+            .splitn(4, '_')
+            .nth(3)
+            .unwrap_or(file_name)
+            .to_string()
+    }
 }
 
 #[cfg(test)]

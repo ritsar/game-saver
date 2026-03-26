@@ -65,12 +65,13 @@ impl Registry {
     pub fn load(&mut self) {
         let path = self.config_path();
         if path.exists()
-            && let Ok(content) = fs::read_to_string(&path) {
-                match serde_json::from_str::<AppData>(&content) {
-                    Ok(data) => self.data = data,
-                    Err(e) => log::warn!("Failed to parse registry data: {e}"),
-                }
+            && let Ok(content) = fs::read_to_string(&path)
+        {
+            match serde_json::from_str::<AppData>(&content) {
+                Ok(data) => self.data = data,
+                Err(e) => log::warn!("Failed to parse registry data: {e}"),
             }
+        }
     }
 
     pub fn save(&self) -> Result<(), RegistryError> {
@@ -87,6 +88,15 @@ impl Registry {
 
     pub fn get_save_files(&self) -> &[SaveFile] {
         &self.data.save_files
+    }
+
+    pub fn update_save_file(&mut self, id: &str, new_name: String) -> Result<(), String> {
+        if let Some(save) = self.data.save_files.iter_mut().find(|s| s.id == id) {
+            save.game_name = new_name;
+            self.save().map_err(|e| e.to_string())
+        } else {
+            Err("Save file not found".to_string())
+        }
     }
 
     pub fn remove_save_file(&mut self, id: &str) -> Result<(), String> {

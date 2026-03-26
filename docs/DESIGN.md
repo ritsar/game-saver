@@ -134,17 +134,17 @@ Example: `000000006800000012a1bc_2024-01-01_120000_save.dat`
 - [x] Implement backup deletion
 - [x] Basic backup list display with safe state tracking
 
-### Phase 2: Registry & Polish (In Progress)
+### Phase 2: Registry & Polish (Completed)
 - [x] Add save file registry JSON storage
 - [x] Confirmation dialogs for destructive actions
 - [x] Error handling with user-friendly messages (AlertDialog)
 - [x] Smarter default game names (parent directory + filename)
-- [ ] **Toast Notifications**: Use Libadwaita `ToastOverlay` for non-blocking success messages (e.g., "Backup created").
-- [ ] **Editable Game Names**: Allow users to manually rename registered games in the sidebar.
-- [ ] **Backup Notes / Labels**: Add a `note` field to `Backup` to allow users to describe specific backups (e.g., "Before final boss").
+- [x] **Toast Notifications**: Use Libadwaita `ToastOverlay` for non-blocking success messages.
+- [x] **Editable Game Names**: Allow users to manually rename registered games in the sidebar.
+- [x] **Backup Notes / Labels**: Add a `note` field to `Backup` to allow users to describe specific backups.
 
-### Phase 3: Core Features & Compatibility (Planned)
-- [ ] **Directory Support**: Allow selecting entire folders (not just single files) via the file picker, and copy/zip the directory for backup. Crucial for modern game compatibility.
+### Phase 3: Core Features & Compatibility (In Progress)
+- [x] **Directory Support**: Allow selecting entire folders (not just single files) via the file picker, and recursively copy the directory for backup.
 - [ ] **Async File Operations**: Move file copying/deleting to background threads (`gio::File::copy_async` or `glib::MainContext::channel`) to prevent freezing the UI on large saves.
 - [ ] **Auto-Detect Known Games**: Scan standard Linux and Steam Proton paths (e.g., `compatdata/.../pfx`) to automatically suggest save locations for popular games.
 - [ ] **File Watching**: Use a crate like `notify` to watch original save paths for modifications and prompt the user to backup.

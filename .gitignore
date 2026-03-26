@@ -1,1 +1,4 @@
 /target
+patch_*.py
+rewrite.py
+test_theme.rs

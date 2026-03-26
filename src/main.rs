@@ -1,7 +1,7 @@
 use gtk4::prelude::*;
 use gtk4::{
     ColumnView, ColumnViewColumn, CustomSorter, Label, Orientation, ScrolledWindow, SingleSelection, SortListModel,
-    SignalListItemFactory, ListBox, SelectionMode, Sorter
+    SignalListItemFactory, ListBox, SelectionMode
 };
 use libadwaita::prelude::*;
 use libadwaita::{
@@ -74,11 +74,12 @@ fn main() -> glib::ExitCode {
 
 fn show_error(window: &ApplicationWindow, message: &str) {
     log::error!("{message}");
-    let dialog = gtk4::AlertDialog::builder()
-        .message("Error")
-        .detail(message)
+    let dialog = libadwaita::AlertDialog::builder()
+        .heading("Error")
+        .body(message)
         .build();
-    dialog.show(Some(window));
+    dialog.add_response("ok", "OK");
+    dialog.choose(Some(window), None::<&gio::Cancellable>, |_| {});
 }
 
 // ---------------------------------------------------------------------------
@@ -169,6 +170,29 @@ fn build_ui(app: &libadwaita::Application) {
     let save_list = ListBox::new();
     save_list.set_selection_mode(SelectionMode::Single);
     save_list.add_css_class("navigation-sidebar");
+    save_list.add_css_class("transparent-bg");
+
+    let provider = gtk4::CssProvider::new();
+    provider.load_from_string("
+        .transparent-bg,
+        .transparent-bg * {
+            background-color: transparent;
+            background-image: none;
+        }
+
+        navigation-view-page.sidebar-page > background {
+            background-color: @window_bg_color;
+        }
+
+        toolbarview.sidebar-toolbar > stack > background {
+            background-color: @window_bg_color;
+        }
+    ");
+    gtk4::style_context_add_provider_for_display(
+        &gtk4::gdk::Display::default().unwrap(),
+        &provider,
+        gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
 
     // Populate from registry.
     {
@@ -181,10 +205,8 @@ fn build_ui(app: &libadwaita::Application) {
     let save_scroll = ScrolledWindow::builder()
         .vexpand(true)
         .child(&save_list)
+        .css_classes(["sidebar-bg-override"])
         .build();
-
-    let sidebar_box = gtk4::Box::new(Orientation::Vertical, 0);
-    sidebar_box.append(&save_scroll);
 
     // Sidebar button row.
     let add_file_btn = gtk4::Button::with_label("Add File");
@@ -210,22 +232,32 @@ fn build_ui(app: &libadwaita::Application) {
     remove_btn.set_sensitive(false);
 
     let btn_box = gtk4::Box::new(Orientation::Horizontal, 0);
-    btn_box.add_css_class("toolbar");
+    btn_box.set_margin_top(6);
+    btn_box.set_margin_bottom(6);
+    btn_box.set_margin_start(6);
+    btn_box.set_margin_end(6);
+    btn_box.set_spacing(4);
     btn_box.append(&add_file_btn);
     btn_box.append(&add_folder_btn);
     btn_box.append(&edit_btn);
     btn_box.append(&remove_btn);
+
+    let sidebar_box = gtk4::Box::new(Orientation::Vertical, 0);
+    sidebar_box.add_css_class("sidebar-bg-override");
+    sidebar_box.append(&save_scroll);
     sidebar_box.append(&btn_box);
 
     let sidebar_toolbar = ToolbarView::builder()
         .content(&sidebar_box)
         .build();
+    sidebar_toolbar.add_css_class("sidebar-toolbar");
     sidebar_toolbar.add_top_bar(&HeaderBar::new());
 
     let sidebar_page = NavigationPage::builder()
         .title("Saved Games")
         .child(&sidebar_toolbar)
         .build();
+    sidebar_page.add_css_class("sidebar-page");
 
     // -----------------------------------------------------------------------
     // Right panel: backup list + action buttons
@@ -700,10 +732,10 @@ fn on_edit_save(
 
     let entry = gtk4::Entry::builder()
         .text(&old_name)
-        .margin_top(12)
-        .margin_bottom(12)
-        .margin_start(12)
-        .margin_end(12)
+        .margin_top(18)
+        .margin_bottom(18)
+        .margin_start(18)
+        .margin_end(18)
         .activates_default(true)
         .build();
 
@@ -711,20 +743,19 @@ fn on_edit_save(
         .title("Edit Game Name")
         .modal(true)
         .transient_for(&window)
-        .default_width(300)
-        .default_height(100)
+        .default_width(320)
+        .default_height(140)
         .build();
 
-    let content_box = gtk4::Box::new(gtk4::Orientation::Vertical, 12);
-    content_box.set_margin_top(12);
-    content_box.set_margin_bottom(12);
-    content_box.set_margin_start(12);
-    content_box.set_margin_end(12);
+    let content_box = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
     
     content_box.append(&entry);
 
     let btn_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
     btn_box.set_halign(gtk4::Align::End);
+    btn_box.set_margin_start(12);
+    btn_box.set_margin_end(12);
+    btn_box.set_margin_bottom(12);
     let cancel_btn = gtk4::Button::with_label("Cancel");
     let save_btn = gtk4::Button::with_label("Save");
     save_btn.add_css_class("suggested-action");
@@ -732,7 +763,13 @@ fn on_edit_save(
     btn_box.append(&save_btn);
 
     content_box.append(&btn_box);
-    dialog.set_content(Some(&content_box));
+    
+    let toolbar_view = libadwaita::ToolbarView::builder()
+        .content(&content_box)
+        .build();
+    toolbar_view.add_top_bar(&libadwaita::HeaderBar::new());
+
+    dialog.set_content(Some(&toolbar_view));
 
     let dialog_clone = dialog.clone();
     cancel_btn.connect_clicked(move |_| {
@@ -754,9 +791,9 @@ fn on_edit_save(
 
         match update_res {
             Ok(()) => {
-                let action_row = row.child().and_downcast::<ActionRow>().unwrap();
+                let action_row = row.child().and_downcast::<libadwaita::ActionRow>().unwrap();
                 action_row.set_title(&new_name);
-                toast_overlay.add_toast(Toast::new("Name updated"));
+                toast_overlay.add_toast(libadwaita::Toast::new("Name updated"));
             }
             Err(e) => show_error(&window_clone, &format!("Failed to update name: {}", e)),
         }
@@ -797,21 +834,20 @@ fn on_remove_save(
         return;
     };
 
-    let dialog = gtk4::AlertDialog::builder()
-        .message("Remove Save File")
-        .detail("Do you also want to delete all associated backups? This cannot be undone.")
-        .buttons(["Cancel", "Keep Backups", "Delete All"])
-        .cancel_button(0)
+    let dialog = libadwaita::AlertDialog::builder()
+        .heading("Remove Save File")
+        .body("Do you also want to delete all associated backups? This cannot be undone.")
         .build();
+    dialog.add_responses(&[("cancel", "Cancel"), ("keep", "Keep Backups"), ("delete", "Delete All")]);
+    dialog.set_response_appearance("delete", libadwaita::ResponseAppearance::Destructive);
 
     let window_clone = window.clone();
-    dialog.choose(Some(&window), None::<&gio::Cancellable>, move |result| {
-        let result_idx = result.unwrap_or(0);
-        if result_idx == 0 {
+    dialog.choose(Some(&window), None::<&gio::Cancellable>, move |response| {
+        if response == "cancel" {
             return; // Cancel
         }
 
-        let delete_backups = result_idx == 2;
+        let delete_backups = response == "delete";
 
         let res = {
             let mut st = state.borrow_mut();
@@ -904,22 +940,21 @@ fn on_restore_backup(
         (backup.clone(), save_file.path.clone())
     };
 
-    let dialog = gtk4::AlertDialog::builder()
-        .message("Restore Backup?")
-        .detail(format!(
+    let dialog = libadwaita::AlertDialog::builder()
+        .heading("Restore Backup?")
+        .body(format!(
             "Overwrite:\n  {}\n\nwith backup:\n  {}\n\nThis cannot be undone.",
             destination.display(),
             backup.backup_path.display(),
         ))
-        .buttons(["Cancel", "Restore"])
-        .cancel_button(0)
-        .default_button(0)
         .build();
+    dialog.add_responses(&[("cancel", "Cancel"), ("restore", "Restore")]);
+    dialog.set_response_appearance("restore", libadwaita::ResponseAppearance::Destructive);
 
     let window_clone = window.clone();
     let save_manager = SaveManager::new();
-    dialog.choose(Some(&window), None::<&gio::Cancellable>, move |result| {
-        if result == Ok(1) {
+    dialog.choose(Some(&window), None::<&gio::Cancellable>, move |response| {
+        if response == "restore" {
             log::info!("Restoring {:?} → {:?}", backup.backup_path, destination);
             match save_manager.restore_backup(&backup, &destination) {
                 Ok(()) => {
@@ -957,10 +992,10 @@ fn on_note_backup(
 
     let entry = gtk4::Entry::builder()
         .text(&old_note)
-        .margin_top(12)
-        .margin_bottom(12)
-        .margin_start(12)
-        .margin_end(12)
+        .margin_top(18)
+        .margin_bottom(18)
+        .margin_start(18)
+        .margin_end(18)
         .activates_default(true)
         .build();
 
@@ -968,20 +1003,19 @@ fn on_note_backup(
         .title("Edit Note")
         .modal(true)
         .transient_for(&window)
-        .default_width(300)
-        .default_height(100)
+        .default_width(320)
+        .default_height(140)
         .build();
 
-    let content_box = gtk4::Box::new(gtk4::Orientation::Vertical, 12);
-    content_box.set_margin_top(12);
-    content_box.set_margin_bottom(12);
-    content_box.set_margin_start(12);
-    content_box.set_margin_end(12);
+    let content_box = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
     
     content_box.append(&entry);
 
     let btn_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
     btn_box.set_halign(gtk4::Align::End);
+    btn_box.set_margin_start(12);
+    btn_box.set_margin_end(12);
+    btn_box.set_margin_bottom(12);
     let cancel_btn = gtk4::Button::with_label("Cancel");
     let save_btn = gtk4::Button::with_label("Save");
     save_btn.add_css_class("suggested-action");
@@ -989,7 +1023,13 @@ fn on_note_backup(
     btn_box.append(&save_btn);
 
     content_box.append(&btn_box);
-    dialog.set_content(Some(&content_box));
+
+    let toolbar_view = libadwaita::ToolbarView::builder()
+        .content(&content_box)
+        .build();
+    toolbar_view.add_top_bar(&libadwaita::HeaderBar::new());
+
+    dialog.set_content(Some(&toolbar_view));
 
     let dialog_clone = dialog.clone();
     cancel_btn.connect_clicked(move |_| {
@@ -1017,7 +1057,7 @@ fn on_note_backup(
         if let Some(id) = selection_changed_id.borrow().as_ref() {
             refresh_backup_list(&backup_store, &selection_model, id, &state, &window_clone, &restore_btn, &note_btn, &delete_btn);
         }
-        toast_overlay.add_toast(Toast::new("Note saved"));
+        toast_overlay.add_toast(libadwaita::Toast::new("Note saved"));
         dialog_clone2.close();
     });
 
