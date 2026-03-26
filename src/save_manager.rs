@@ -76,8 +76,7 @@ impl SaveManager {
     }
 
     pub fn restore_backup(&self, backup: &Backup, destination: &Path) -> Result<(), String> {
-        copy_recursive(&backup.backup_path, destination).map_err(|e| e.to_string())?;
-        Ok(())
+        copy_recursive(&backup.backup_path, destination).map_err(|e| e.to_string())
     }
 
     pub fn list_backups(&self, save_file_id: &str) -> Result<Vec<Backup>, String> {
