@@ -174,8 +174,12 @@ fn build_ui(app: &libadwaita::Application) {
 
     let provider = gtk4::CssProvider::new();
     provider.load_from_string("
-        .transparent-bg,
-        .transparent-bg * {
+        .transparent-bg {
+            background-color: transparent;
+            background-image: none;
+        }
+
+        .transparent-bg > row:not(:selected) {
             background-color: transparent;
             background-image: none;
         }
@@ -430,8 +434,10 @@ fn build_ui(app: &libadwaita::Application) {
     detail_box.append(&actions_box);
     detail_box.append(&backup_scroll);
 
+    let detail_header = HeaderBar::new();
+
     let detail_toolbar = ToolbarView::builder().content(&detail_box).build();
-    detail_toolbar.add_top_bar(&HeaderBar::new());
+    detail_toolbar.add_top_bar(&detail_header);
 
     let detail_page = NavigationPage::builder()
         .title("Backups")
@@ -471,6 +477,7 @@ fn build_ui(app: &libadwaita::Application) {
         let restore_btn_s = restore_btn.clone();
         let note_btn_s = note_btn.clone();
         let delete_btn_s = delete_btn.clone();
+        let detail_page_s = detail_page.clone();
         save_list.connect_row_selected(move |_, row: Option<&gtk4::ListBoxRow>| {
             log::debug!("Save row selected: {:?}", row.map(|r| r.index()));
             {
@@ -482,10 +489,18 @@ fn build_ui(app: &libadwaita::Application) {
                 edit_btn_s.set_sensitive(true);
                 remove_btn_s.set_sensitive(true);
                 backup_btn_s.set_sensitive(true);
+                // Update the detail page title to the selected game name.
+                let game_name = {
+                    let st = state_s.borrow();
+                    st.selected_save
+                        .and_then(|idx| st.registry.get_save_files().get(idx).map(|sf| sf.game_name.clone()))
+                };
+                detail_page_s.set_title(game_name.as_deref().unwrap_or("Backups"));
             } else {
                 edit_btn_s.set_sensitive(false);
                 remove_btn_s.set_sensitive(false);
                 backup_btn_s.set_sensitive(false);
+                detail_page_s.set_title("Backups");
             }
             if let Some(id) = rsid.borrow().as_ref() {
                 refresh_backup_list(&backup_store_s, &selection_model_s, id, &state_s, &window_s, &restore_btn_s, &note_btn_s, &delete_btn_s);
@@ -521,8 +536,9 @@ fn build_ui(app: &libadwaita::Application) {
         let save_list_e = save_list.clone();
         let window_e = window.clone();
         let toast_overlay_e = toast_overlay.clone();
+        let detail_page_e = detail_page.clone();
         edit_btn.connect_clicked(move |_| {
-            on_edit_save(state_e.clone(), save_list_e.clone(), window_e.clone(), toast_overlay_e.clone());
+            on_edit_save(state_e.clone(), save_list_e.clone(), window_e.clone(), toast_overlay_e.clone(), detail_page_e.clone());
         });
     }
 
@@ -713,6 +729,7 @@ fn on_edit_save(
     save_list: ListBox,
     window: ApplicationWindow,
     toast_overlay: ToastOverlay,
+    detail_page: NavigationPage,
 ) {
     let selected_row = save_list.selected_row();
     let Some(row) = selected_row else {
@@ -793,6 +810,7 @@ fn on_edit_save(
             Ok(()) => {
                 let action_row = row.child().and_downcast::<libadwaita::ActionRow>().unwrap();
                 action_row.set_title(&new_name);
+                detail_page.set_title(&new_name);
                 toast_overlay.add_toast(libadwaita::Toast::new("Name updated"));
             }
             Err(e) => show_error(&window_clone, &format!("Failed to update name: {}", e)),
