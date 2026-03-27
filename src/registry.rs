@@ -46,14 +46,16 @@ impl Registry {
         let config_dir = dirs::config_dir()
             .unwrap_or_else(|| PathBuf::from("."))
             .join("game-saver");
+        Self::with_dir(config_dir)
+    }
 
+    pub fn with_dir(config_dir: PathBuf) -> Self {
         let mut registry = Self {
             config_dir,
             data: AppData {
                 save_files: Vec::new(),
             },
         };
-
         registry.load();
         registry
     }
@@ -106,5 +108,99 @@ impl Registry {
             return Err("Save file not found".to_string());
         }
         self.save().map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+    use tempfile::TempDir;
+
+    fn temp_registry() -> (TempDir, Registry) {
+        let dir = tempfile::tempdir().unwrap();
+        let registry = Registry::with_dir(dir.path().to_path_buf());
+        (dir, registry)
+    }
+
+    fn make_save_file(name: &str) -> SaveFile {
+        SaveFile {
+            id: crate::util::new_id(),
+            game_name: name.to_string(),
+            path: PathBuf::from("/fake/path").join(name),
+        }
+    }
+
+    #[test]
+    fn test_add_and_get() {
+        let (_dir, mut registry) = temp_registry();
+        assert!(registry.get_save_files().is_empty());
+
+        registry.add_save_file(make_save_file("Elden Ring")).unwrap();
+        assert_eq!(registry.get_save_files().len(), 1);
+        assert_eq!(registry.get_save_files()[0].game_name, "Elden Ring");
+    }
+
+    #[test]
+    fn test_persist_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let mut registry = Registry::with_dir(dir.path().to_path_buf());
+            registry.add_save_file(make_save_file("Hollow Knight")).unwrap();
+        }
+        // Reload from same dir.
+        let registry = Registry::with_dir(dir.path().to_path_buf());
+        assert_eq!(registry.get_save_files().len(), 1);
+        assert_eq!(registry.get_save_files()[0].game_name, "Hollow Knight");
+    }
+
+    #[test]
+    fn test_update_save_file() {
+        let (_dir, mut registry) = temp_registry();
+        let sf = make_save_file("Old Name");
+        let id = sf.id.clone();
+        registry.add_save_file(sf).unwrap();
+
+        registry.update_save_file(&id, "New Name".to_string()).unwrap();
+        assert_eq!(registry.get_save_files()[0].game_name, "New Name");
+    }
+
+    #[test]
+    fn test_update_nonexistent_returns_error() {
+        let (_dir, mut registry) = temp_registry();
+        let result = registry.update_save_file("no-such-id", "Name".to_string());
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_remove_save_file() {
+        let (_dir, mut registry) = temp_registry();
+        let sf = make_save_file("Game");
+        let id = sf.id.clone();
+        registry.add_save_file(sf).unwrap();
+
+        registry.remove_save_file(&id).unwrap();
+        assert!(registry.get_save_files().is_empty());
+    }
+
+    #[test]
+    fn test_remove_nonexistent_returns_error() {
+        let (_dir, mut registry) = temp_registry();
+        let result = registry.remove_save_file("no-such-id");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_multiple_entries_preserved() {
+        let (_dir, mut registry) = temp_registry();
+        registry.add_save_file(make_save_file("Game A")).unwrap();
+        registry.add_save_file(make_save_file("Game B")).unwrap();
+        registry.add_save_file(make_save_file("Game C")).unwrap();
+
+        let id_b = registry.get_save_files()[1].id.clone();
+        registry.remove_save_file(&id_b).unwrap();
+
+        let names: Vec<&str> = registry.get_save_files().iter().map(|s| s.game_name.as_str()).collect();
+        assert_eq!(names, vec!["Game A", "Game C"]);
     }
 }

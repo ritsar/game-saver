@@ -104,4 +104,58 @@ mod tests {
         let save_file = SaveFile::new(path);
         assert_eq!(save_file.game_name, "Unknown");
     }
+
+    #[test]
+    fn test_backup_original_name() {
+        let backup = Backup {
+            save_file_id: "abc123".to_string(),
+            backup_path: PathBuf::from("/backups/abc123_2026-03-26_213819_save.dat"),
+            created_at: "2026-03-26T21:38:19+00:00".to_string(),
+            note: None,
+        };
+        assert_eq!(backup.original_name(), "save.dat");
+    }
+
+    #[test]
+    fn test_backup_original_name_with_underscores_in_filename() {
+        let backup = Backup {
+            save_file_id: "abc123".to_string(),
+            backup_path: PathBuf::from("/backups/abc123_2026-03-26_213819_my_save_file.dat"),
+            created_at: "2026-03-26T21:38:19+00:00".to_string(),
+            note: None,
+        };
+        // splitn(4) means everything after the 3rd underscore is kept intact.
+        assert_eq!(backup.original_name(), "my_save_file.dat");
+    }
+
+    #[test]
+    fn test_backup_display_time_formats_correctly() {
+        let backup = Backup {
+            save_file_id: "abc123".to_string(),
+            backup_path: PathBuf::from("/backups/abc123_2026-03-26_213819_save.dat"),
+            created_at: "2026-03-26T21:38:19+00:00".to_string(),
+            note: None,
+        };
+        let display = backup.display_time();
+        assert!(
+            display.contains("2026-03-26"),
+            "expected date in display: {display}"
+        );
+        assert!(
+            display.contains("21:38:19"),
+            "expected time in display: {display}"
+        );
+    }
+
+    #[test]
+    fn test_backup_display_time_fallback_on_invalid() {
+        let backup = Backup {
+            save_file_id: "abc123".to_string(),
+            backup_path: PathBuf::from("/backups/abc123_bad_bad_save.dat"),
+            created_at: "not-a-date".to_string(),
+            note: None,
+        };
+        // Should fall back to the raw string rather than panicking.
+        assert_eq!(backup.display_time(), "not-a-date");
+    }
 }
