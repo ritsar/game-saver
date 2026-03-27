@@ -169,18 +169,17 @@ fn build_ui(app: &libadwaita::Application) {
             background-image: none;
         }
 
-        navigation-view-page.sidebar-page > background {
-            background-color: @window_bg_color;
-        }
-
-        toolbarview.sidebar-toolbar > stack > background {
-            background-color: @window_bg_color;
+        toast {
+            border-radius: 5px;
+            padding: 5px 0 5px 10px;
+            margin: 10px 0;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
         }
     ");
     gtk4::style_context_add_provider_for_display(
         &gtk4::gdk::Display::default().unwrap(),
         &provider,
-        gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        gtk4::STYLE_PROVIDER_PRIORITY_USER
     );
 
     // -----------------------------------------------------------------------

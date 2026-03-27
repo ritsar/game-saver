@@ -39,7 +39,6 @@ impl SaveFile {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Backup {
-    pub id: String,
     pub save_file_id: String,
     pub backup_path: PathBuf,
     pub created_at: String,

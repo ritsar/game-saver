@@ -1,8 +1,14 @@
 use crate::models::Backup;
-use crate::util::{copy_recursive, new_id, remove_recursive};
+use crate::util::{copy_recursive, remove_recursive};
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+struct BackupMeta {
+    note: Option<String>,
+}
 
 pub struct SaveManager {
     backup_dir: PathBuf,
@@ -22,32 +28,32 @@ impl SaveManager {
         Self { backup_dir }
     }
 
-    fn notes_path(&self) -> PathBuf {
-        self.backup_dir.join("notes.json")
+    fn backups_path(&self) -> PathBuf {
+        self.backup_dir.join("backups.json")
     }
 
-    fn load_notes(&self) -> HashMap<String, String> {
-        let path = self.notes_path();
+    fn load_backup_meta(&self) -> HashMap<String, BackupMeta> {
+        let path = self.backups_path();
         if path.exists() {
             if let Ok(content) = fs::read_to_string(&path) {
-                if let Ok(notes) = serde_json::from_str(&content) {
-                    return notes;
+                if let Ok(meta) = serde_json::from_str(&content) {
+                    return meta;
                 }
             }
         }
         HashMap::new()
     }
 
-    fn save_notes(&self, notes: &HashMap<String, String>) {
-        if let Ok(content) = serde_json::to_string_pretty(notes) {
-            let _ = fs::write(self.notes_path(), content);
+    fn save_backup_meta(&self, meta: &HashMap<String, BackupMeta>) {
+        if let Ok(content) = serde_json::to_string_pretty(meta) {
+            let _ = fs::write(self.backups_path(), content);
         }
     }
 
     pub fn set_note(&self, backup_file_name: &str, note: String) {
-        let mut notes = self.load_notes();
-        notes.insert(backup_file_name.to_string(), note);
-        self.save_notes(&notes);
+        let mut meta = self.load_backup_meta();
+        meta.entry(backup_file_name.to_string()).or_default().note = Some(note);
+        self.save_backup_meta(&meta);
     }
 
     pub fn create_backup(&self, save_file_id: &str, source: &Path) -> Result<Backup, String> {
@@ -65,7 +71,6 @@ impl SaveManager {
         copy_recursive(source, &backup_path).map_err(|e| e.to_string())?;
 
         let backup = Backup {
-            id: new_id(),
             save_file_id: save_file_id.to_string(),
             backup_path,
             created_at: chrono::Local::now().to_rfc3339(),
@@ -86,7 +91,7 @@ impl SaveManager {
             return Ok(backups);
         }
 
-        let notes = self.load_notes();
+        let meta = self.load_backup_meta();
         let entries = fs::read_dir(&self.backup_dir)
             .map_err(|e| format!("Failed to read backup directory: {}", e))?;
 
@@ -111,10 +116,9 @@ impl SaveManager {
                         .map(|utc_dt| chrono::DateTime::<chrono::Local>::from(utc_dt).to_rfc3339())
                         .unwrap_or_default();
 
-                    let note = notes.get(name.as_ref()).cloned();
+                    let note = meta.get(name.as_ref()).and_then(|m| m.note.clone());
 
                     let backup = Backup {
-                        id: new_id(),
                         save_file_id: save_file_id.to_string(),
                         backup_path: path,
                         created_at: created,
