@@ -252,20 +252,55 @@ pub fn on_restore_backup(
         (backup.clone(), save_file.path.clone())
     };
 
-    let dialog = libadwaita::AlertDialog::builder()
-        .heading("Restore Backup?")
-        .body(format!(
+    let label = gtk4::Label::builder()
+        .label(format!(
             "Overwrite:\n  {}\n\nwith backup:\n  {}\n\nThis cannot be undone.",
             destination.display(),
             backup.backup_path.display(),
         ))
+        .margin_top(18).margin_bottom(18).margin_start(18).margin_end(18)
+        .wrap(true)
+        .xalign(0.0)
         .build();
-    dialog.add_responses(&[("cancel", "Cancel"), ("restore", "Restore")]);
-    dialog.set_response_appearance("restore", libadwaita::ResponseAppearance::Destructive);
+
+    let dialog = libadwaita::Window::builder()
+        .title("Restore Backup")
+        .modal(true)
+        .transient_for(&window)
+        .default_width(360)
+        .default_height(200)
+        .build();
+
+    let cancel_btn = gtk4::Button::with_label("Cancel");
+    let restore_btn = gtk4::Button::with_label("Restore");
+    restore_btn.add_css_class("destructive-action");
+
+    let btn_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
+    btn_box.set_halign(gtk4::Align::End);
+    btn_box.set_margin_start(12);
+    btn_box.set_margin_end(12);
+    btn_box.set_margin_bottom(12);
+    btn_box.append(&cancel_btn);
+    btn_box.append(&restore_btn);
+
+    let content_box = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    content_box.append(&label);
+    content_box.append(&btn_box);
+
+    let toolbar_view = libadwaita::ToolbarView::builder().content(&content_box).build();
+    toolbar_view.add_top_bar(&libadwaita::HeaderBar::new());
+    dialog.set_content(Some(&toolbar_view));
+
+    cancel_btn.connect_clicked({
+        let dialog = dialog.clone();
+        move |_| dialog.close()
+    });
 
     let window_c = window.clone();
-    dialog.choose(Some(&window), None::<&gio::Cancellable>, move |response| {
-        if response == "restore" {
+    restore_btn.connect_clicked({
+        let dialog = dialog.clone();
+        move |_| {
+            dialog.close();
             log::info!("Restoring {:?} → {:?}", backup.backup_path, destination);
             match state.borrow().save_manager.restore_backup(&backup, &destination) {
                 Ok(()) => {
@@ -276,6 +311,8 @@ pub fn on_restore_backup(
             }
         }
     });
+
+    dialog.present();
 }
 
 pub fn on_note_backup(
@@ -383,15 +420,67 @@ pub fn on_delete_backup(
         backup.clone()
     };
 
-    log::info!("Deleting: {:?}", backup.backup_path);
-    let result = state.borrow().save_manager.delete_backup(&backup);
-    match result {
-        Ok(()) => {
-            log::info!("Deleted");
-            state.borrow_mut().selected_backup = None;
-            refresh_backup_list(&backup_store, &selection_model, &selection_changed_id, &state, &window, &restore_btn, &note_btn, &delete_btn);
-            toast_overlay.add_toast(Toast::new("Backup deleted"));
+    let label = gtk4::Label::builder()
+        .label(format!(
+            "Delete backup:\n  {}\n\nThis cannot be undone.",
+            backup.backup_path.file_name().unwrap_or_default().to_string_lossy(),
+        ))
+        .margin_top(18).margin_bottom(18).margin_start(18).margin_end(18)
+        .wrap(true)
+        .xalign(0.0)
+        .build();
+
+    let dialog = libadwaita::Window::builder()
+        .title("Delete Backup")
+        .modal(true)
+        .transient_for(&window)
+        .default_width(360)
+        .default_height(160)
+        .build();
+
+    let cancel_btn = gtk4::Button::with_label("Cancel");
+    let confirm_btn = gtk4::Button::with_label("Delete");
+    confirm_btn.add_css_class("destructive-action");
+
+    let btn_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
+    btn_box.set_halign(gtk4::Align::End);
+    btn_box.set_margin_start(12);
+    btn_box.set_margin_end(12);
+    btn_box.set_margin_bottom(12);
+    btn_box.append(&cancel_btn);
+    btn_box.append(&confirm_btn);
+
+    let content_box = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    content_box.append(&label);
+    content_box.append(&btn_box);
+
+    let toolbar_view = libadwaita::ToolbarView::builder().content(&content_box).build();
+    toolbar_view.add_top_bar(&libadwaita::HeaderBar::new());
+    dialog.set_content(Some(&toolbar_view));
+
+    cancel_btn.connect_clicked({
+        let dialog = dialog.clone();
+        move |_| dialog.close()
+    });
+
+    let window_c = window.clone();
+    confirm_btn.connect_clicked({
+        let dialog = dialog.clone();
+        move |_| {
+            dialog.close();
+            log::info!("Deleting: {:?}", backup.backup_path);
+            let result = state.borrow().save_manager.delete_backup(&backup);
+            match result {
+                Ok(()) => {
+                    log::info!("Deleted");
+                    state.borrow_mut().selected_backup = None;
+                    refresh_backup_list(&backup_store, &selection_model, &selection_changed_id, &state, &window_c, &restore_btn, &note_btn, &delete_btn);
+                    toast_overlay.add_toast(Toast::new("Backup deleted"));
+                }
+                Err(e) => show_error(&window_c, &format!("Failed to delete backup: {e}")),
+            }
         }
-        Err(e) => show_error(&window, &format!("Failed to delete backup: {e}")),
-    }
+    });
+
+    dialog.present();
 }

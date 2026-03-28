@@ -104,7 +104,7 @@ impl Backup {
 - **Add Save File / Folder**: GTK `FileDialog` (file or folder mode)
 - **Edit Game Name**: `libadwaita::Window` with `ToolbarView` + `HeaderBar` + `Entry`
 - **Edit Note**: same pattern as Edit Game Name
-- **Restore Confirmation**: `libadwaita::AlertDialog` with destructive "Restore" response
+- **Restore Confirmation**: `libadwaita::Window` with `ToolbarView` + `HeaderBar` + destructive "Restore" button
 - **Remove Save**: `libadwaita::AlertDialog` with "Keep Backups" / "Delete All" choices
 - **Error**: `libadwaita::AlertDialog` with a single "OK" response
 
